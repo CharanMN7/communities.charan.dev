@@ -1,0 +1,86 @@
+---
+/** The subscribe form itself. Its own component so the script ships only when Newsletter renders it. */
+import { button, cn, siteWideInnerClass } from '@/lib/ui';
+
+interface Props {
+  projectId: string;
+  apiBaseUrl: string;
+}
+const { projectId, apiBaseUrl } = Astro.props;
+
+const inputClass = cn(
+  'placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input flex h-9 w-full min-w-0 rounded-md border bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm',
+  'focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
+  'flex-1',
+);
+---
+
+<div
+  class={`${siteWideInnerClass} py-5 flex flex-col items-center text-center gap-3`}
+  data-newsletter
+  data-project={projectId}
+  data-api={apiBaseUrl}
+>
+  <p class="text-lg font-semibold">Get new posts by email</p>
+  <p class="text-muted-foreground font-light text-sm">No spam, unsubscribe anytime.</p>
+  <p role="status" class="hidden items-center gap-2 text-sm text-muted-foreground" data-status>
+    Almost there — check your inbox to confirm.
+  </p>
+  <form class="w-full max-w-sm space-y-2">
+    <div class="flex gap-2">
+      <label for="newsletter-email" class="sr-only">Email address</label>
+      <input
+        id="newsletter-email"
+        name="email"
+        type="email"
+        required
+        autocomplete="email"
+        placeholder="you@example.com"
+        class={inputClass}
+      />
+      <button type="submit" class={button({})}>Subscribe</button>
+    </div>
+    <p role="alert" class="text-xs text-destructive" hidden />
+  </form>
+</div>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-newsletter]')) {
+    const form = root.querySelector('form')!;
+    const input = form.querySelector('input')!;
+    const submit = form.querySelector('button')!;
+    const error = form.querySelector<HTMLElement>('[role="alert"]')!;
+    const status = root.querySelector<HTMLElement>('[data-status]')!;
+    const { project, api } = root.dataset;
+
+    const setLoading = (loading: boolean) => {
+      input.disabled = loading;
+      submit.disabled = loading;
+      submit.textContent = loading ? 'Sending…' : 'Subscribe';
+    };
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const email = input.value.trim();
+      if (!email) return;
+      error.hidden = true;
+      setLoading(true);
+      try {
+        const res = await fetch(`${api}/api/newsletter/subscribe`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ projectId: project, email, source: 'footer' }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error ?? `Subscription failed (${res.status})`);
+        form.remove();
+        status.classList.replace('hidden', 'flex');
+      } catch (err) {
+        console.error('[newsletter] subscribe failed', err instanceof Error ? err.message : err);
+        setLoading(false);
+        error.textContent = err instanceof Error ? err.message : 'Subscription failed';
+        error.hidden = false;
+      }
+    });
+  }
+</script>
