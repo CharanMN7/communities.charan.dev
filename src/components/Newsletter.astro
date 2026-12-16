@@ -1,0 +1,27 @@
+---
+/**
+ * "Get new posts by email", in the footer. Hidden until PUBLIC_INKFORM_PROJECT_ID is set at
+ * build time (a Workers Builds build variable), as the Next.js site hid it without
+ * NEXT_PUBLIC_INKFORM_PROJECT_ID. POSTs straight to the Inkform platform's public
+ * /api/newsletter/subscribe (docs.inkform.dev/guides/newsletter, "Without the framework").
+ * The API base must be the platform's API origin (api.inkform.dev), not the apex: the apex
+ * redirects anything that isn't public content. Inkform uses double opt-in, so success
+ * means "check your inbox".
+ */
+import NewsletterForm from './NewsletterForm.astro';
+import { separatorClass, siteWideInnerClass } from '@/lib/ui';
+
+const projectId = import.meta.env.PUBLIC_INKFORM_PROJECT_ID;
+const apiBaseUrl = (import.meta.env.PUBLIC_INKFORM_PLATFORM_URL || 'https://api.inkform.dev').replace(/\/$/, '');
+---
+
+{
+  projectId ? (
+    <>
+      <div class="px-4">
+        <div role="none" class={`${separatorClass} ${siteWideInnerClass}`} />
+      </div>
+      <NewsletterForm projectId={projectId} apiBaseUrl={apiBaseUrl} />
+    </>
+  ) : null
+}
